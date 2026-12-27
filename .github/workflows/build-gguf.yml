@@ -1,0 +1,40 @@
+name: Build GGUF
+
+on:
+  workflow_dispatch:
+    inputs:
+      hf_repo:
+        description: Hugging Face model repo
+        default: Qwen/Qwen2.5-1.5B-Instruct
+      quant:
+        description: Quantization type
+        default: Q4_K_M
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Convert and quantize
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}   # optional, only for gated models
+        run: |
+          chmod +x convert_to_gguf.sh
+          ./convert_to_gguf.sh "${{ inputs.hf_repo }}" "${{ inputs.quant }}"
+
+      - name: Upload GGUF files
+        uses: actions/upload-artifact@v4
+        with:
+          name: gguf-${{ inputs.quant }}
+          path: |
+            *-${{ inputs.quant }}.gguf
+            *-${{ inputs.quant }}-teletobia.gguf
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
